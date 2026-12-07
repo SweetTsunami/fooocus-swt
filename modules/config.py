@@ -464,6 +464,65 @@ default_mj_vary_method = get_config_item_or_set_default(
     validator=lambda x: x in modules.flags.vary_methods,
     expected_type=str
 )
+# fooocus-swt: SDXL tuning (angle 2). All defaults keep upstream behaviour; the mj_* presets turn them on.
+default_mj_upscale_mode = get_config_item_or_set_default(
+    key='default_mj_upscale_mode',
+    default_value=modules.flags.mj_upscale_standard,
+    validator=lambda x: x in modules.flags.mj_upscale_modes,
+    expected_type=str
+)
+swt_mj_upscale_subtle_strength = get_config_item_or_set_default(
+    key='swt_mj_upscale_subtle_strength',
+    default_value=0.25,
+    validator=lambda x: isinstance(x, (int, float)) and 0 < x <= 1,
+    expected_type=float
+)
+swt_mj_upscale_creative_strength = get_config_item_or_set_default(
+    key='swt_mj_upscale_creative_strength',
+    default_value=0.5,
+    validator=lambda x: isinstance(x, (int, float)) and 0 < x <= 1,
+    expected_type=float
+)
+default_mj_face_fix = get_config_item_or_set_default(
+    key='default_mj_face_fix',
+    default_value=False,
+    validator=lambda x: isinstance(x, bool),
+    expected_type=bool
+)
+swt_mj_face_fix_strength = get_config_item_or_set_default(
+    key='swt_mj_face_fix_strength',
+    default_value=0.5,
+    validator=lambda x: isinstance(x, (int, float)) and 0 < x <= 1,
+    expected_type=float
+)
+swt_upscale_model = get_config_item_or_set_default(
+    key='swt_upscale_model',
+    default_value='',
+    validator=lambda x: isinstance(x, str),
+    disable_empty_as_none=True,
+    expected_type=str
+)
+swt_upscale_model_url = get_config_item_or_set_default(
+    key='swt_upscale_model_url',
+    default_value='',
+    validator=lambda x: isinstance(x, str) and (x == '' or x.startswith('http')),
+    disable_empty_as_none=True,
+    expected_type=str
+)
+# fooocus-swt: UI skin (angle 4). '' = stock Fooocus look, 'mj' = css/swt_mj_skin.css + javascript/swt_mj_skin.js
+swt_ui_skin = get_config_item_or_set_default(
+    key='swt_ui_skin',
+    default_value='',
+    validator=lambda x: x in ['', 'mj'],
+    disable_empty_as_none=True,
+    expected_type=str
+)
+swt_gallery_port = get_config_item_or_set_default(
+    key='swt_gallery_port',
+    default_value=7866,
+    validator=lambda x: isinstance(x, int) and 0 < x < 65536,
+    expected_type=int
+)
 # fooocus-swt: LLM prompt rewriting (see extras/llm_rewrite.py)
 default_llm_rewrite_mode = get_config_item_or_set_default(
     key='default_llm_rewrite_mode',
@@ -1002,6 +1061,17 @@ def downloading_ip_adapters(v):
 
 
 def downloading_upscale_model():
+    # fooocus-swt: optional replacement upscaler (any ESRGAN/DAT/SwinIR-family file the vendored loader knows)
+    if swt_upscale_model != '':
+        swt_path = os.path.join(path_upscale_models, swt_upscale_model)
+        if not os.path.exists(swt_path) and swt_upscale_model_url != '':
+            try:
+                load_file_from_url(url=swt_upscale_model_url, model_dir=path_upscale_models, file_name=swt_upscale_model)
+            except Exception as e:
+                print(f'[SWT Upscaler] Download of {swt_upscale_model} failed ({e}), using the Fooocus upscaler.')
+        if os.path.exists(swt_path):
+            return swt_path
+        print(f'[SWT Upscaler] {swt_path} not found, using the Fooocus upscaler.')
     load_file_from_url(
         url='https://huggingface.co/lllyasviel/misc/resolve/main/fooocus_upscaler_s409985e5.bin',
         model_dir=path_upscale_models,

@@ -188,11 +188,22 @@ with shared.gradio_root:
             # fooocus-swt: Midjourney-style U1-4 / V1-4 actions on the last 2x2 result grid
             last_results = gr.State([])
             with gr.Row(elem_id='mj_action_row'):
-                mj_upscale_buttons = [gr.Button(value=f'U{i + 1}', min_width=0, elem_classes='mj_action_button')
-                                      for i in range(4)]
-                mj_vary_buttons = [gr.Button(value=f'V{i + 1}', min_width=0, elem_classes='mj_action_button')
-                                   for i in range(4)]
-            with gr.Row():
+                mj_upscale_buttons = [gr.Button(value=f'U{i + 1}', min_width=0, elem_classes='mj_action_button',
+                                                elem_id=f'mj_u{i + 1}') for i in range(4)]
+                mj_vary_buttons = [gr.Button(value=f'V{i + 1}', min_width=0, elem_classes='mj_action_button',
+                                             elem_id=f'mj_v{i + 1}') for i in range(4)]
+            # fooocus-swt: how U and V behave (Midjourney's Subtle / Creative / Strong), defaults from config or preset
+            with gr.Row(elem_id='mj_action_options'):
+                mj_upscale_mode = gr.Radio(label='U mode', choices=flags.mj_upscale_modes,
+                                           value=modules.config.default_mj_upscale_mode, elem_id='mj_upscale_mode',
+                                           info='Standard = Fooocus 2x (denoise 0.382). Subtle keeps more, Creative repaints more.')
+                mj_vary_mode = gr.Radio(label='V mode', choices=flags.vary_methods,
+                                        value=modules.config.default_mj_vary_method, elem_id='mj_vary_mode')
+                mj_face_fix = gr.Checkbox(label='Fix faces after U', value=modules.config.default_mj_face_fix,
+                                          elem_id='mj_face_fix',
+                                          info='Runs Enhance (face detection + inpaint) on the upscaled image. '
+                                               'First use downloads the detection models.')
+            with gr.Row(elem_id='swt_prompt_row'):
                 with gr.Column(scale=17):
                     prompt = gr.Textbox(show_label=False, placeholder="Type prompt here or paste parameters.", elem_id='positive_prompt',
                                         autofocus=True, lines=3)
@@ -1081,30 +1092,59 @@ with shared.gradio_root:
             .then(fn=remember_results, inputs=currentTask, outputs=last_results) \
             .then(fn=lambda: None, _js='playNotification').then(fn=lambda: None, _js='refresh_grid_delayed')
 
-        def make_mj_action(index, uov_method_value):
-            def get_mj_task(results, *args):
+        def make_mj_action(index, kind):
+            def get_mj_task(results, upscale_mode, vary_mode, face_fix, *args):
                 task = get_task(*args)
                 if index >= len(results):
                     print(f'[MJ Actions] No image #{index + 1} in the last result, nothing to do.')
                     return worker.AsyncTask(args=[])
                 task.input_image_checkbox = True
                 task.current_tab = 'uov'
-                task.uov_method = uov_method_value
                 task.uov_input_image = load_result_image(results[index])
                 task.llm_rewrite_reuse_last = True
                 task.should_enhance = False
-                if uov_method_value in flags.upscale_methods:
+                task.enhance_checkbox = False
+                source = os.path.basename(results[index]) if isinstance(results[index], str) else ''
+                if kind == 'U':
+                    task.uov_method = modules.config.default_mj_upscale_method
                     task.image_number = 1  # Midjourney U returns one image, V returns a fresh grid
+                    if upscale_mode == flags.mj_upscale_subtle:
+                        task.overwrite_upscale_strength = modules.config.swt_mj_upscale_subtle_strength
+                    elif upscale_mode == flags.mj_upscale_creative:
+                        task.overwrite_upscale_strength = modules.config.swt_mj_upscale_creative_strength
+                    face_fix = face_fix and task.uov_method != flags.upscale_fast
+                    if face_fix:
+                        swt_enable_face_fix(task)
+                    task.swt_mj_action = f'U{index + 1} {upscale_mode}' + (' + face fix' if face_fix else '')
+                else:
+                    task.uov_method = vary_mode if vary_mode in flags.vary_methods else modules.config.default_mj_vary_method
+                    task.swt_mj_action = f'V{index + 1} {task.uov_method}'
+                if source:
+                    task.swt_mj_action += f' of {source}'
                 return task
             return get_mj_task
 
+        def swt_enable_face_fix(task):
+            # One Enhance pass, the same as ticking Enhance > #1 with detection prompt "face" and default options
+            task.enhance_checkbox = True
+            task.enhance_uov_method = flags.disabled.casefold()
+            task.enhance_ctrls = [[
+                'face', '', '', 'sam',
+                modules.config.default_inpaint_mask_cloth_category,
+                modules.config.default_inpaint_mask_sam_model,
+                0.25, 0.3, modules.config.default_sam_max_detections,
+                False, modules.config.default_inpaint_engine_version,
+                modules.config.swt_mj_face_fix_strength, 0.618, 0, False
+            ]]
+            task.should_enhance = True
+
         for mj_index in range(4):
-            for mj_button, mj_method in [(mj_upscale_buttons[mj_index], modules.config.default_mj_upscale_method),
-                                         (mj_vary_buttons[mj_index], modules.config.default_mj_vary_method)]:
+            for mj_button, mj_kind in [(mj_upscale_buttons[mj_index], 'U'), (mj_vary_buttons[mj_index], 'V')]:
                 mj_button.click(lambda: (gr.update(visible=True, interactive=True), gr.update(visible=True, interactive=True), gr.update(visible=False, interactive=False), [], True),
                                 outputs=[stop_button, skip_button, generate_button, gallery, state_is_generating]) \
                     .then(fn=refresh_seed, inputs=[seed_random, image_seed], outputs=image_seed) \
-                    .then(fn=make_mj_action(mj_index, mj_method), inputs=[last_results] + ctrls, outputs=currentTask) \
+                    .then(fn=make_mj_action(mj_index, mj_kind),
+                          inputs=[last_results, mj_upscale_mode, mj_vary_mode, mj_face_fix] + ctrls, outputs=currentTask) \
                     .then(fn=generate_clicked, inputs=currentTask, outputs=[progress_html, progress_window, progress_gallery, gallery]) \
                     .then(lambda: (gr.update(visible=True, interactive=True), gr.update(visible=False, interactive=False), gr.update(visible=False, interactive=False), False),
                           outputs=[generate_button, stop_button, skip_button, state_is_generating]) \

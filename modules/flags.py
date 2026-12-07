@@ -13,6 +13,12 @@ uov_list = [disabled, subtle_variation, strong_variation, upscale_15, upscale_2,
 upscale_methods = [upscale_15, upscale_2, upscale_fast]
 vary_methods = [subtle_variation, strong_variation]
 
+# fooocus-swt: Midjourney-style "Upscale (Subtle)" / "Upscale (Creative)" are denoise presets on the 2x upscale
+mj_upscale_standard = 'Standard'
+mj_upscale_subtle = 'Subtle'
+mj_upscale_creative = 'Creative'
+mj_upscale_modes = [mj_upscale_standard, mj_upscale_subtle, mj_upscale_creative]
+
 # fooocus-swt: LLM prompt rewriting backends
 llm_rewrite_off = 'Off'
 llm_rewrite_ollama = 'Ollama (local)'
