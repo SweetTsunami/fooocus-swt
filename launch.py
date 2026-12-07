@@ -135,7 +135,11 @@ def download_models(default_model, previous_default_models, checkpoint_downloads
         load_file_from_url(url=url, model_dir=config.path_embeddings, file_name=file_name)
     for file_name, url in lora_downloads.items():
         model_dir = os.path.dirname(get_file_from_folder_list(file_name, config.paths_loras))
-        load_file_from_url(url=url, model_dir=model_dir, file_name=file_name)
+        try:
+            load_file_from_url(url=url, model_dir=model_dir, file_name=file_name)
+        except Exception as e:
+            # fooocus-swt: a missing optional style LoRA should not stop the app; Fooocus skips LoRAs it cannot find
+            print(f'[SWT] LoRA download failed for {file_name} ({e}). Continuing without it.')
     for file_name, url in vae_downloads.items():
         load_file_from_url(url=url, model_dir=config.path_vae, file_name=file_name)
 

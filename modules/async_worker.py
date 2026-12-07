@@ -157,6 +157,7 @@ class AsyncTask:
         # fooocus-swt: appended last in webui ctrls
         self.llm_rewrite_mode = args.pop() if len(args) > 0 else llm_rewrite_off
         self.llm_rewrite_reuse_last = False  # set by U/V buttons
+        self.swt_mj_action = ''  # set by U/V buttons, e.g. 'U2 Subtle of 2026-12-07_20-11-03_1234.png'
 
         self.should_enhance = self.enhance_checkbox and (self.enhance_uov_method != disabled.casefold() or len(self.enhance_ctrls) > 0)
         self.images_to_enhance_count = 0
@@ -377,6 +378,8 @@ def worker():
             d.append(('Scheduler', 'scheduler', async_task.scheduler_name))
             d.append(('VAE', 'vae', async_task.vae_name))
             d.append(('Seed', 'seed', str(task['task_seed'])))
+            if async_task.swt_mj_action:
+                d.append(('MJ Action', 'mj_action', async_task.swt_mj_action))
 
             if async_task.freeu_enabled:
                 d.append(('FreeU', 'freeu',

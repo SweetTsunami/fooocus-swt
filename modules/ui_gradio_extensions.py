@@ -44,13 +44,27 @@ def javascript_html():
     if args_manager.args.theme:
         head += f'<script type="text/javascript">set_theme(\"{args_manager.args.theme}\");</script>\n'
 
+    # fooocus-swt: optional Midjourney-style skin, only when the preset or config.txt sets "swt_ui_skin": "mj"
+    if swt_skin_enabled():
+        import modules.config
+        head += f'<meta name="swt-gallery-port" content="{modules.config.swt_gallery_port}">\n'
+        head += f'<script type="text/javascript" src="{webpath("javascript/swt_mj_skin.js")}"></script>\n'
+
     return head
 
 
 def css_html():
     style_css_path = webpath('css/style.css')
     head = f'<link rel="stylesheet" property="stylesheet" href="{style_css_path}">'
+    if swt_skin_enabled():
+        head += f'<link rel="stylesheet" property="stylesheet" href="{webpath("css/swt_mj_skin.css")}">'
     return head
+
+
+def swt_skin_enabled():
+    import modules.config
+    return modules.config.swt_ui_skin == 'mj'
+
 
 
 def reload_javascript():

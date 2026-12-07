@@ -1,0 +1,184 @@
+/*
+ * fooocus-swt: Midjourney-style skin for gradio 3.41.
+ * Loaded only when "swt_ui_skin": "mj" (mj_* presets). Stock Fooocus never sees this file.
+ *
+ * To restyle, change the variables in the first block. Everything below reads from them.
+ */
+:root, .dark {
+    --swt-bg: #0b0b0d;             /* page background */
+    --swt-panel: #141417;          /* cards, tabs, inputs */
+    --swt-panel-hover: #1c1c21;
+    --swt-border: #26262c;
+    --swt-text: #ececf1;
+    --swt-text-dim: #9a9aa6;
+    --swt-accent: #ffffff;         /* Generate button, active states */
+    --swt-accent-text: #0b0b0d;
+    --swt-radius: 14px;            /* cards and images */
+    --swt-radius-pill: 999px;      /* prompt bar and buttons */
+    --swt-gap: 10px;               /* gap between grid images */
+    --swt-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+}
+
+/* ---- map the palette onto gradio 3.41's own variables ---- */
+.dark {
+    --body-background-fill: var(--swt-bg);
+    --background-fill-primary: var(--swt-bg);
+    --background-fill-secondary: var(--swt-panel);
+    --block-background-fill: var(--swt-panel);
+    --block-border-color: var(--swt-border);
+    --border-color-primary: var(--swt-border);
+    --input-background-fill: var(--swt-panel);
+    --input-border-color: var(--swt-border);
+    --body-text-color: var(--swt-text);
+    --body-text-color-subdued: var(--swt-text-dim);
+    --block-label-text-color: var(--swt-text-dim);
+    --block-title-text-color: var(--swt-text-dim);
+    --button-secondary-background-fill: var(--swt-panel);
+    --button-secondary-background-fill-hover: var(--swt-panel-hover);
+    --button-secondary-border-color: var(--swt-border);
+    --button-secondary-text-color: var(--swt-text);
+    --block-radius: var(--swt-radius);
+    --container-radius: var(--swt-radius);
+    --input-radius: var(--swt-radius);
+}
+
+body, .gradio-container {
+    font-family: var(--swt-font) !important;
+    background: var(--swt-bg) !important;
+}
+
+.gradio-container footer {
+    display: none !important;
+}
+
+/* ---- prompt bar: moved above the gallery and pinned while scrolling ----
+ * The main column is a flex column, so `order: -1` moves the row without touching the Python layout. */
+#swt_prompt_row {
+    order: -1;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding: 10px 0;
+    background: var(--swt-bg);
+    align-items: center;
+}
+
+#swt_prompt_row #positive_prompt textarea {
+    border-radius: 22px !important;
+    background: var(--swt-panel) !important;
+    border: 1px solid var(--swt-border) !important;
+    padding: 12px 18px !important;
+    font-size: 1rem;
+}
+
+#swt_prompt_row #positive_prompt textarea:focus {
+    border-color: var(--swt-text-dim) !important;
+}
+
+#generate_button {
+    background: var(--swt-accent) !important;
+    color: var(--swt-accent-text) !important;
+    border: none !important;
+    border-radius: var(--swt-radius-pill) !important;
+    font-weight: 600;
+}
+
+#stop_button, #skip_button {
+    border-radius: var(--swt-radius-pill) !important;
+}
+
+/* ---- result grid ---- */
+#final_gallery, #final_gallery > div {
+    background: transparent !important;
+    border: none !important;
+}
+
+#final_gallery .grid-container {
+    gap: var(--swt-gap) !important;
+}
+
+#final_gallery .thumbnail-item {
+    position: relative;
+    border-radius: var(--swt-radius) !important;
+    overflow: hidden;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+#final_gallery .thumbnail-item:hover {
+    outline: 1px solid var(--swt-text-dim);
+}
+
+/* hover actions added by javascript/swt_mj_skin.js */
+.swt-hover-actions {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    display: flex;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+#final_gallery .thumbnail-item:hover .swt-hover-actions {
+    opacity: 1;
+}
+
+.swt-hover-action {
+    background: rgba(11, 11, 13, 0.78);
+    color: var(--swt-text);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--swt-radius-pill);
+    padding: 3px 11px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+}
+
+.swt-hover-action:hover {
+    background: var(--swt-accent);
+    color: var(--swt-accent-text);
+}
+
+/* ---- U/V row and its options: kept as a compact fallback for touch screens ---- */
+#mj_action_row .mj_action_button {
+    border-radius: var(--swt-radius-pill) !important;
+    background: var(--swt-panel) !important;
+}
+
+#mj_action_options {
+    font-size: 0.85rem;
+}
+
+/* ---- side panel (Settings / Styles / Models / Advanced) ---- */
+.tabs > .tab-nav button {
+    border-radius: var(--swt-radius-pill) !important;
+    border: none !important;
+    color: var(--swt-text-dim) !important;
+}
+
+.tabs > .tab-nav button.selected {
+    background: var(--swt-panel) !important;
+    color: var(--swt-text) !important;
+}
+
+/* ---- floating link to the gallery page ---- */
+#swt_gallery_link {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 100;
+    padding: 6px 16px;
+    border-radius: var(--swt-radius-pill);
+    background: var(--swt-panel);
+    border: 1px solid var(--swt-border);
+    color: var(--swt-text);
+    text-decoration: none;
+    font-family: var(--swt-font);
+    font-size: 0.85rem;
+}
+
+#swt_gallery_link:hover {
+    background: var(--swt-panel-hover);
+}
