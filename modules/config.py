@@ -451,6 +451,66 @@ default_image_number = get_config_item_or_set_default(
     validator=lambda x: isinstance(x, int) and 1 <= x <= default_max_image_number,
     expected_type=int
 )
+# fooocus-swt: what the Midjourney-style U and V buttons do
+default_mj_upscale_method = get_config_item_or_set_default(
+    key='default_mj_upscale_method',
+    default_value=modules.flags.upscale_2,
+    validator=lambda x: x in modules.flags.upscale_methods,
+    expected_type=str
+)
+default_mj_vary_method = get_config_item_or_set_default(
+    key='default_mj_vary_method',
+    default_value=modules.flags.subtle_variation,
+    validator=lambda x: x in modules.flags.vary_methods,
+    expected_type=str
+)
+# fooocus-swt: LLM prompt rewriting (see extras/llm_rewrite.py)
+default_llm_rewrite_mode = get_config_item_or_set_default(
+    key='default_llm_rewrite_mode',
+    default_value=modules.flags.llm_rewrite_off,
+    validator=lambda x: x in modules.flags.llm_rewrite_modes,
+    expected_type=str
+)
+llm_rewrite_ollama_url = get_config_item_or_set_default(
+    key='llm_rewrite_ollama_url',
+    default_value='http://127.0.0.1:11434',
+    validator=lambda x: isinstance(x, str) and x.startswith('http'),
+    expected_type=str
+)
+llm_rewrite_ollama_model = get_config_item_or_set_default(
+    key='llm_rewrite_ollama_model',
+    default_value='qwen2.5:3b',
+    validator=lambda x: isinstance(x, str) and x != '',
+    expected_type=str
+)
+llm_rewrite_openai_base_url = get_config_item_or_set_default(
+    key='llm_rewrite_openai_base_url',
+    default_value='https://api.openai.com/v1',
+    validator=lambda x: isinstance(x, str) and x.startswith('http'),
+    expected_type=str
+)
+llm_rewrite_openai_model = get_config_item_or_set_default(
+    key='llm_rewrite_openai_model',
+    default_value='',
+    validator=lambda x: isinstance(x, str),
+    disable_empty_as_none=True,
+    expected_type=str
+)
+# Read directly (not via get_config_item_or_set_default) so the key is never echoed into the tutorial file.
+llm_rewrite_api_key = os.getenv('LLM_REWRITE_API_KEY') or str(config_dict.get('llm_rewrite_api_key', '') or '')
+llm_rewrite_system_prompt = get_config_item_or_set_default(
+    key='llm_rewrite_system_prompt',
+    default_value='',
+    validator=lambda x: isinstance(x, str),
+    disable_empty_as_none=True,
+    expected_type=str
+)
+llm_rewrite_timeout = get_config_item_or_set_default(
+    key='llm_rewrite_timeout',
+    default_value=60,
+    validator=lambda x: isinstance(x, (int, float)) and x > 0,
+    expected_type=int
+)
 checkpoint_downloads = get_config_item_or_set_default(
     key='checkpoint_downloads',
     default_value={},

@@ -10,6 +10,15 @@ upscale_fast = 'Upscale (Fast 2x)'
 
 uov_list = [disabled, subtle_variation, strong_variation, upscale_15, upscale_2, upscale_fast]
 
+upscale_methods = [upscale_15, upscale_2, upscale_fast]
+vary_methods = [subtle_variation, strong_variation]
+
+# fooocus-swt: LLM prompt rewriting backends
+llm_rewrite_off = 'Off'
+llm_rewrite_ollama = 'Ollama (local)'
+llm_rewrite_openai = 'OpenAI-compatible API'
+llm_rewrite_modes = [llm_rewrite_off, llm_rewrite_ollama, llm_rewrite_openai]
+
 enhancement_uov_before = "Before First Enhancement"
 enhancement_uov_after = "After Last Enhancement"
 enhancement_uov_processing_order = [enhancement_uov_before, enhancement_uov_after]
