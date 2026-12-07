@@ -8,6 +8,8 @@ function refresh_grid() {
         let rect = final_gallery.getBoundingClientRect();
         let cols = Math.ceil((rect.width - 16.0) / rect.height);
         if (cols < 2) cols = 2;
+        // fooocus-swt: Midjourney-style 2x2 grid when there are exactly 4 results
+        if (gridContainer.querySelectorAll('.thumbnail-item').length === 4) cols = 2;
         gridContainer.style.setProperty('--grid-cols', cols);
     }
 }

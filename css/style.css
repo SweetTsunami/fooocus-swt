@@ -416,3 +416,13 @@ div:has(> #positive_prompt) {
 #inpaint_brush_color input[type=color]{
   background: none;
 }
+/* fooocus-swt: Midjourney-style U1-4 / V1-4 row */
+#mj_action_row {
+    gap: 6px;
+}
+
+#mj_action_row .mj_action_button {
+    min-width: 0 !important;
+    padding: 4px 0 !important;
+    font-size: 0.9rem;
+}

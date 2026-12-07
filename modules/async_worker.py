@@ -9,7 +9,7 @@ patch_all()
 
 class AsyncTask:
     def __init__(self, args):
-        from modules.flags import Performance, MetadataScheme, ip_list, disabled
+        from modules.flags import Performance, MetadataScheme, ip_list, disabled, llm_rewrite_off
         from modules.util import get_enabled_loras
         from modules.config import default_max_lora_number
         import args_manager
@@ -154,6 +154,10 @@ class AsyncTask:
                     enhance_inpaint_erode_or_dilate,
                     enhance_mask_invert
                 ])
+        # fooocus-swt: appended last in webui ctrls
+        self.llm_rewrite_mode = args.pop() if len(args) > 0 else llm_rewrite_off
+        self.llm_rewrite_reuse_last = False  # set by U/V buttons
+
         self.should_enhance = self.enhance_checkbox and (self.enhance_uov_method != disabled.casefold() or len(self.enhance_ctrls) > 0)
         self.images_to_enhance_count = 0
         self.enhance_stats = {}
@@ -194,6 +198,7 @@ def worker():
     from modules.sdxl_styles import apply_style, get_random_style, fooocus_expansion, apply_arrays, random_style_name
     from modules.private_logger import log
     from extras.expansion import safe_str
+    import extras.llm_rewrite as llm_rewrite
     from modules.util import (remove_empty_str, HWC3, resize_image, get_image_shape_ceil, set_image_shape_ceil,
                               get_shape_ceil, resample_image, erode_or_dilate, parse_lora_references_from_prompt,
                               apply_wildcards)
@@ -340,6 +345,8 @@ def worker():
             d = [('Prompt', 'prompt', task['log_positive_prompt']),
                  ('Negative Prompt', 'negative_prompt', task['log_negative_prompt']),
                  ('Fooocus V2 Expansion', 'prompt_expansion', task['expansion']),
+                 ('LLM Rewrite Source', 'llm_rewrite_source', task.get('task_original_prompt', '')
+                  if task.get('task_original_prompt', '') != task.get('task_prompt', '') else ''),
                  ('Styles', 'styles',
                   str(task['styles'] if not use_expansion else [fooocus_expansion] + task['styles'])),
                  ('Performance', 'performance', async_task.performance_selection.value),
@@ -639,7 +646,7 @@ def worker():
         return steps, switch, width, height
 
     def process_prompt(async_task, prompt, negative_prompt, base_model_additional_loras, image_number, disable_seed_increment, use_expansion, use_style,
-                       use_synthetic_refiner, current_progress, advance_progress=False):
+                       use_synthetic_refiner, current_progress, advance_progress=False, allow_llm_rewrite=False):
         prompts = remove_empty_str([safe_str(p) for p in prompt.splitlines()], default='')
         negative_prompts = remove_empty_str([safe_str(p) for p in negative_prompt.splitlines()], default='')
         prompt = prompts[0]
@@ -667,6 +674,7 @@ def worker():
             current_progress += 1
         progressbar(async_task, current_progress, 'Processing prompts ...')
         tasks = []
+        llm_rewrites = {}  # one rewrite per distinct prompt, so a 2x2 grid shares one rewritten prompt
         for i in range(image_number):
             if disable_seed_increment:
                 task_seed = async_task.seed % (constants.MAX_SEED + 1)
@@ -676,6 +684,17 @@ def worker():
             task_rng = random.Random(task_seed)  # may bind to inpaint noise in the future
             task_prompt = apply_wildcards(prompt, task_rng, i, async_task.read_wildcards_in_order)
             task_prompt = apply_arrays(task_prompt, i)
+            task_original_prompt = task_prompt
+            if allow_llm_rewrite and async_task.llm_rewrite_mode != flags.llm_rewrite_off:
+                if task_prompt in llm_rewrites:
+                    task_prompt = llm_rewrites[task_prompt]
+                else:
+                    progressbar(async_task, current_progress, f'LLM rewriting prompt #{i + 1} ...')
+                    rewritten = llm_rewrite.rewrite(task_prompt, async_task.llm_rewrite_mode, seed=task_seed,
+                                                    reuse_last=async_task.llm_rewrite_reuse_last)
+                    print(f'[LLM Rewrite] {task_prompt!r} -> {rewritten!r}')
+                    llm_rewrites[task_prompt] = rewritten
+                    task_prompt = rewritten
             task_negative_prompt = apply_wildcards(negative_prompt, task_rng, i, async_task.read_wildcards_in_order)
             task_extra_positive_prompts = [apply_wildcards(pmt, task_rng, i, async_task.read_wildcards_in_order) for pmt
                                            in
@@ -717,6 +736,7 @@ def worker():
             tasks.append(dict(
                 task_seed=task_seed,
                 task_prompt=task_prompt,
+                task_original_prompt=task_original_prompt,
                 task_negative_prompt=task_negative_prompt,
                 positive=positive_basic_workloads,
                 negative=negative_basic_workloads,
@@ -1160,7 +1180,8 @@ def worker():
             tasks, use_expansion, loras, current_progress = process_prompt(async_task, async_task.prompt, async_task.negative_prompt,
                                                          base_model_additional_loras, async_task.image_number,
                                                          async_task.disable_seed_increment, use_expansion, use_style,
-                                                         use_synthetic_refiner, current_progress, advance_progress=True)
+                                                         use_synthetic_refiner, current_progress, advance_progress=True,
+                                                         allow_llm_rewrite=True)
 
         if len(goals) > 0:
             current_progress += 1

@@ -1,4 +1,5 @@
 import gradio as gr
+import numpy as np
 import random
 import os
 import json
@@ -23,12 +24,29 @@ from modules.private_logger import get_current_html_path
 from modules.ui_gradio_extensions import reload_javascript
 from modules.auth import auth_enabled, check_auth
 from modules.util import is_json
+from PIL import Image
 
 def get_task(*args):
     args = list(args)
     args.pop(0)
 
     return worker.AsyncTask(args=args)
+
+def remember_results(task: worker.AsyncTask):
+    # fooocus-swt: keep only the actual output images (drop the optional image wall), in display order
+    if len(task.args) == 0:
+        return []
+    results = [x for x in task.results if isinstance(x, (str, np.ndarray))]
+    if task.generate_image_grid and len(results) > 2:
+        results = results[:-1]
+    return results
+
+
+def load_result_image(item):
+    if isinstance(item, np.ndarray):
+        return item
+    return np.array(Image.open(item).convert('RGB'))
+
 
 def generate_clicked(task: worker.AsyncTask):
     import ldm_patched.modules.model_management as model_management
@@ -167,6 +185,13 @@ with shared.gradio_root:
             gallery = gr.Gallery(label='Gallery', show_label=False, object_fit='contain', visible=True, height=768,
                                  elem_classes=['resizable_area', 'main_view', 'final_gallery', 'image_gallery'],
                                  elem_id='final_gallery')
+            # fooocus-swt: Midjourney-style U1-4 / V1-4 actions on the last 2x2 result grid
+            last_results = gr.State([])
+            with gr.Row(elem_id='mj_action_row'):
+                mj_upscale_buttons = [gr.Button(value=f'U{i + 1}', min_width=0, elem_classes='mj_action_button')
+                                      for i in range(4)]
+                mj_vary_buttons = [gr.Button(value=f'V{i + 1}', min_width=0, elem_classes='mj_action_button')
+                                   for i in range(4)]
             with gr.Row():
                 with gr.Column(scale=17):
                     prompt = gr.Textbox(show_label=False, placeholder="Type prompt here or paste parameters.", elem_id='positive_prompt',
@@ -567,6 +592,12 @@ with shared.gradio_root:
                                                  choices=flags.Performance.values(),
                                                  value=modules.config.default_performance,
                                                  elem_classes=['performance_selection'])
+
+                llm_rewrite_mode = gr.Dropdown(label='LLM Prompt Rewrite',
+                                               choices=flags.llm_rewrite_modes,
+                                               value=modules.config.default_llm_rewrite_mode,
+                                               info='Rewrites your prompt with an LLM before generation. '
+                                                    'Works with or without the Fooocus V2 style. Configure in config.txt.')
 
                 with gr.Accordion(label='Aspect Ratios', open=False, elem_id='aspect_ratios_accordion') as aspect_ratios_accordion:
                     aspect_ratios_selection = gr.Radio(label='Aspect Ratios', show_label=False,
@@ -1006,6 +1037,7 @@ with shared.gradio_root:
                   enhance_input_image, enhance_checkbox, enhance_uov_method, enhance_uov_processing_order,
                   enhance_uov_prompt_type]
         ctrls += enhance_ctrls
+        ctrls += [llm_rewrite_mode]  # fooocus-swt: must stay last, AsyncTask pops it last
 
         def parse_meta(raw_prompt_txt, is_generating):
             loaded_json = None
@@ -1046,7 +1078,39 @@ with shared.gradio_root:
             .then(lambda: (gr.update(visible=True, interactive=True), gr.update(visible=False, interactive=False), gr.update(visible=False, interactive=False), False),
                   outputs=[generate_button, stop_button, skip_button, state_is_generating]) \
             .then(fn=update_history_link, outputs=history_link) \
+            .then(fn=remember_results, inputs=currentTask, outputs=last_results) \
             .then(fn=lambda: None, _js='playNotification').then(fn=lambda: None, _js='refresh_grid_delayed')
+
+        def make_mj_action(index, uov_method_value):
+            def get_mj_task(results, *args):
+                task = get_task(*args)
+                if index >= len(results):
+                    print(f'[MJ Actions] No image #{index + 1} in the last result, nothing to do.')
+                    return worker.AsyncTask(args=[])
+                task.input_image_checkbox = True
+                task.current_tab = 'uov'
+                task.uov_method = uov_method_value
+                task.uov_input_image = load_result_image(results[index])
+                task.llm_rewrite_reuse_last = True
+                task.should_enhance = False
+                if uov_method_value in flags.upscale_methods:
+                    task.image_number = 1  # Midjourney U returns one image, V returns a fresh grid
+                return task
+            return get_mj_task
+
+        for mj_index in range(4):
+            for mj_button, mj_method in [(mj_upscale_buttons[mj_index], modules.config.default_mj_upscale_method),
+                                         (mj_vary_buttons[mj_index], modules.config.default_mj_vary_method)]:
+                mj_button.click(lambda: (gr.update(visible=True, interactive=True), gr.update(visible=True, interactive=True), gr.update(visible=False, interactive=False), [], True),
+                                outputs=[stop_button, skip_button, generate_button, gallery, state_is_generating]) \
+                    .then(fn=refresh_seed, inputs=[seed_random, image_seed], outputs=image_seed) \
+                    .then(fn=make_mj_action(mj_index, mj_method), inputs=[last_results] + ctrls, outputs=currentTask) \
+                    .then(fn=generate_clicked, inputs=currentTask, outputs=[progress_html, progress_window, progress_gallery, gallery]) \
+                    .then(lambda: (gr.update(visible=True, interactive=True), gr.update(visible=False, interactive=False), gr.update(visible=False, interactive=False), False),
+                          outputs=[generate_button, stop_button, skip_button, state_is_generating]) \
+                    .then(fn=update_history_link, outputs=history_link) \
+                    .then(fn=remember_results, inputs=currentTask, outputs=last_results) \
+                    .then(fn=lambda: None, _js='playNotification').then(fn=lambda: None, _js='refresh_grid_delayed')
 
         reset_button.click(lambda: [worker.AsyncTask(args=[]), False, gr.update(visible=True, interactive=True)] +
                                    [gr.update(visible=False)] * 6 +
